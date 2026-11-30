@@ -76,6 +76,31 @@ class CheckNfsTests(unittest.TestCase):
         self.assertIn("/mnt/a b: not mounted", output)
         self.assertIn("mount -- '/mnt/a b'", output)
 
+    def test_repeated_slashes_warn_and_match_without_error(self):
+        status, output = self.run_checker(
+            "server:/export//share /mnt//data nfs defaults 0 0\n",
+            "server:/export/share /mnt/data nfs4 rw,vers=4.2 0 0\n",
+            "--details",
+            "--commands",
+        )
+        self.assertEqual(status, 0)
+        self.assertIn("WARNING:", output)
+        self.assertIn("using '/mnt/data'", output)
+        self.assertIn("using '/export/share'", output)
+        self.assertIn("/mnt/data: OK", output)
+        self.assertNotIn("ERROR", output)
+        self.assertNotIn("umount", output)
+        self.assertNotIn("mount --", output)
+
+    def test_repeated_slashes_in_mount_table_are_normalized(self):
+        status, output = self.run_checker(
+            "server:/export/share /mnt/data nfs defaults 0 0\n",
+            "server:/export//share /mnt//data nfs4 rw,vers=4.2 0 0\n",
+        )
+        self.assertEqual(status, 0)
+        self.assertIn("WARNING:", output)
+        self.assertNotIn("ERROR", output)
+
     def test_wrong_source_and_covered_mount(self):
         status, output = self.run_checker(
             "server:/data /data nfs defaults 0 0\n",

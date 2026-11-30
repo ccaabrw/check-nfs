@@ -18,6 +18,8 @@ running them with appropriate privileges.
 
 The checker skips `noauto` entries unless `x-systemd.automount` is set.
 An automount that has not yet been triggered is reported as not mounted.
+Repeated slashes in mountpoint and NFS export pathnames are reduced to a single
+slash and reported as warnings; these warnings alone do not make the check fail.
 It compares the source and filesystem,
 read/write mode (defaulting to `rw`), and any configured `vers`/`nfsvers` and
 `sec` options. An `nfs4` entry implies version 4, and version 4 accepts any 4.x

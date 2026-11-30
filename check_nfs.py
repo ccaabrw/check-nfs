@@ -11,7 +11,27 @@ def unescape(value):
     return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), value)
 
 
-def read_table(path, fstab=False):
+def normalize_pathname(value, description, warnings):
+    normalized = re.sub(r"/{2,}", "/", value)
+    if normalized != value:
+        warnings.append(
+            f"WARNING: {description} pathname {value!r} contains repeated slashes; "
+            f"using {normalized!r}"
+        )
+    return normalized
+
+
+def normalize_source(source, description, warnings):
+    separator = source.rfind(":/")
+    if separator < 0:
+        return source
+    prefix, pathname = source[:separator + 1], source[separator + 1:]
+    return prefix + normalize_pathname(pathname, description, warnings)
+
+
+def read_table(path, fstab=False, warnings=None):
+    if warnings is None:
+        warnings = []
     entries = []
     with open(path, encoding="utf-8") as table:
         for line_number, line in enumerate(table, 1):
@@ -21,6 +41,9 @@ def read_table(path, fstab=False):
             if len(fields) < 4:
                 raise ValueError(f"{path}:{line_number}: expected at least four fields")
             source, target, filesystem, options = (unescape(field) for field in fields[:4])
+            location = f"{path}:{line_number}"
+            source = normalize_source(source, f"{location} source", warnings)
+            target = normalize_pathname(target, f"{location} mountpoint", warnings)
             if fstab and filesystem not in ("nfs", "nfs4"):
                 continue
             option_list = options.split(",")
@@ -85,8 +108,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        configured = read_table(args.fstab, fstab=True)
-        mounted = read_table(args.mounts)
+        warnings = []
+        configured = read_table(args.fstab, fstab=True, warnings=warnings)
+        mounted = read_table(args.mounts, warnings=warnings)
+        for warning in warnings:
+            print(warning)
         results = check_mounts(configured, mounted)
         for (_, target, _, _), _, errors in results:
             for error in errors:
