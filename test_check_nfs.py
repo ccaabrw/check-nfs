@@ -1,3 +1,10 @@
+"""Unit tests for the check-nfs automatic NFS mount checker.
+
+Tests use temporary fstab and mount-table text files to exercise parsing,
+normalization, mismatch detection, reporting, and command generation.  This
+keeps the suite independent of the test host's configured mounts and privileges.
+"""
+
 import contextlib
 import io
 from pathlib import Path
@@ -9,6 +16,12 @@ import check_nfs
 
 class CheckNfsTests(unittest.TestCase):
     def run_checker(self, fstab, mounts, *options):
+        """Create isolated fstab and mounts fixtures, then run the CLI main().
+
+        Temporary files prevent tests from depending on the host's real mount
+        namespace or /etc/fstab.  Redirecting stdout lets assertions verify
+        warnings, mismatch text, reports, and suggested commands exactly.
+        """
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "fstab").write_text(fstab, encoding="utf-8")
